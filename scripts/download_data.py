@@ -1,0 +1,53 @@
+"""Download the Ames Housing data and save an unmodified copy in data/raw/.
+
+This is step 1 of the analysis
+
+It only downloads; it does not change the file.
+If the download fails but a copy was saved earlier, that copy is kept and used.
+
+Example (from the project root):
+    uv run python scripts/download_data.py \
+        --url https://jse.amstat.org/v19n3/decock/AmesHousing.txt \
+        --write-to data/raw/AmesHousing.txt
+"""
+
+from pathlib import Path
+from urllib.request import urlretrieve
+
+import click
+
+
+@click.command()
+@click.option(
+    "--url",
+    type=str,
+    required=True,
+    help="URL of the raw data file to download.",
+)
+@click.option(
+    "--write-to",
+    type=click.Path(dir_okay=False),
+    required=True,
+    help="File path to save the unmodified raw data to, e.g. data/raw/AmesHousing.txt.",
+)
+def main(url, write_to):
+    """Download the raw data from URL and save it, unchanged, to WRITE_TO."""
+    write_to = Path(write_to)
+    write_to.parent.mkdir(parents=True, exist_ok=True)
+
+    try:
+        urlretrieve(url, write_to)
+        click.echo(f"Downloaded {url} to {write_to}")
+    except Exception as error:
+        if write_to.exists():
+            click.echo(
+                f"Download failed ({error}); keeping the copy already at {write_to}."
+            )
+        else:
+            raise click.ClickException(
+                f"Download failed ({error}) and there is no saved copy at {write_to}."
+            )
+
+
+if __name__ == "__main__":
+    main()

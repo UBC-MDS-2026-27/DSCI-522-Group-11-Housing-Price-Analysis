@@ -1,0 +1,3 @@
+Model,"RMSE, mean (US$)","RMSE, std. dev. (US$)","R², mean","R², std. dev."
+Baseline (always predict the mean price),80001.0,5729.0,-0.004,0.003
+Multiple linear regression,39810.0,4687.0,0.752,0.032

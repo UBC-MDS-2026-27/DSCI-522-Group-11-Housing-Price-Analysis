@@ -1,0 +1,5 @@
+Variable,Mean,Std. dev.,Min,Median,Max,Correlation with price
+Living area (sq ft),1500.27,506.52,407.0,1450.0,5642.0,0.7
+House age in 2026 (years),54.39,30.15,16.0,53.0,154.0,-0.56
+Overall quality (1-10),6.1,1.42,1.0,6.0,10.0,0.8
+Sale price (US$),181022.29,80128.93,13100.0,161700.0,755000.0,

@@ -1,0 +1,5 @@
+Term,Change in predicted price (US$),Per
+Living area,62.0,1 additional square foot
+House age,-485.0,1 additional year of age
+Overall quality,26384.0,1 additional quality point
+Intercept,-47219.0,(intercept)
