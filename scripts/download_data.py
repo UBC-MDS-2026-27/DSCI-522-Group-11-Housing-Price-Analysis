@@ -34,9 +34,12 @@ def main(url, write_to):
     """Download the raw data from URL and save it, unchanged, to WRITE_TO."""
     write_to = Path(write_to)
     write_to.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = write_to.with_name(write_to.name + ".part")
+
 
     try:
         urlretrieve(url, write_to)
+        temp_path.replace(write_to)
         click.echo(f"Downloaded {url} to {write_to}")
     except Exception as error:
         if write_to.exists():
@@ -47,7 +50,8 @@ def main(url, write_to):
             raise click.ClickException(
                 f"Download failed ({error}) and there is no saved copy at {write_to}."
             )
-
+    finally:
+        temp_path.unlink(missing_ok=True)
 
 if __name__ == "__main__":
     main()
