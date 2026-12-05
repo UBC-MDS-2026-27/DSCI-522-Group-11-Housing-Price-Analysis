@@ -38,7 +38,7 @@ def main(url, write_to):
 
 
     try:
-        urlretrieve(url, write_to)
+        urlretrieve(url, temp_path)
         temp_path.replace(write_to)
         click.echo(f"Downloaded {url} to {write_to}")
     except Exception as error:
