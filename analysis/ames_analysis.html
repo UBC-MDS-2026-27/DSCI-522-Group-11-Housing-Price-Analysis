@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Nikita Wadnikop, Xiangtian Ji, Paromita Sengupta, Atinuke Wole-Ilori">
-<meta name="dcterms.date" content="2026-12-07">
+<meta name="dcterms.date" content="2026-12-08">
 
 <title>Relating Living Area, Year Built, and Quality to House Sale Prices in Ames, Iowa</title>
 <style>
@@ -2252,7 +2252,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">December 7, 2026</p>
+      <p class="date">December 8, 2026</p>
     </div>
   </div>
   
@@ -2266,11 +2266,12 @@ vertical-align: -.125em;
 
 <section id="summary" class="level2">
 <h2 class="anchored" data-anchor-id="summary">Summary</h2>
-<p>This study investigates how living area, house age, and overall quality are associated with residential sale prices in Ames, Iowa. Using the Ames Housing dataset, we applied multiple linear regression to examine these relationships and predict housing prices. Our results show that larger living areas and higher overall quality ratings are associated with higher sale prices, while older houses generally have lower prices. The model explained approximately 76% of the variation in sale prices on the test set, with an RMSE of approximately US$38,600. These findings suggest that property characteristics can provide useful insights into housing values. However, the model does not account for other important factors, such as neighborhood and location, which may limit its predictive accuracy.</p>
+<p>Buying a house is the largest financial decision most households make, so knowing which features drive a house’s price helps buyers avoid overpaying, helps sellers set realistic asking prices, and helps local governments assess property values fairly for tax purposes. This study investigates how living area, house age, and overall quality are associated with residential sale prices in Ames, Iowa. Using the Ames Housing dataset, we applied multiple linear regression to examine these relationships and predict housing prices. Our results show that larger living areas and higher overall quality ratings are associated with higher sale prices, while older houses generally have lower prices, and that overall quality has the strongest relationship with price. The model explained approximately 76% of the variation in sale prices on the test set, with an RMSE of approximately US$38,600, which is about half the error of a baseline model that always predicts the average price. These findings suggest that property characteristics can provide useful insights into housing values. However, the model does not account for other important factors, such as neighborhood and location, which may limit its predictive accuracy.</p>
 </section>
 <section id="introduction" class="level2">
 <h2 class="anchored" data-anchor-id="introduction">Introduction</h2>
-<p>Housing prices are influenced by various factors, including property size, age, quality, and location. Understanding these relationships can help buyers, sellers, and real estate professionals make informed decisions. Previous research has shown that property characteristics play an important role in determining housing values <span class="citation" data-cites="rosen1974 sirmans2005">(<a href="#ref-rosen1974" role="doc-biblioref">Rosen, 1974</a>; <a href="#ref-sirmans2005" role="doc-biblioref">Sirmans et al., 2005</a>)</span>.</p>
+<p>A house is usually the largest purchase that a household makes, and for many families it is also their largest source of wealth. Because so much money is at stake, many different people need to understand what makes one house worth more than another. Buyers want to know whether an asking price is fair, sellers want to set a price that is realistic, lenders need to check that a house is worth the amount of the mortgage, and local governments estimate the value of every house to calculate property taxes. If these groups misjudge how much a feature such as extra living space or better construction quality is worth, buyers may overpay, sellers may lose money, and property taxes may be unfair to some homeowners.</p>
+<p>Housing prices are influenced by various factors, including property size, age, quality, and location. Understanding these relationships can help buyers, sellers, and real estate professionals make informed decisions. Previous research has shown that property characteristics play an important role in determining housing values (Rosen, 1974; Sirmans et al., 2005). Many of these characteristics, such as size and age, are easy to measure, so if they explain a large part of a house’s price, they could give people a quick and transparent first estimate of what a house is worth.</p>
 <p>In this study, we investigate how living area, house age, and overall quality are associated with residential sale prices in Ames, Iowa, and how well these characteristics can predict sale prices.</p>
 <p>We use the Ames Housing dataset <span class="citation" data-cites="decock2011">(<a href="#ref-decock2011" role="doc-biblioref">De Cock, 2011</a>)</span>, which contains 2,930 residential property sales from 2006 to 2010. Each row represents a property sale. Our explanatory variables are living area (square feet), house age (2026 minus year built), and overall quality (rated 1–10). The response variable is sale price in US dollars.</p>
 <p>We use multiple linear regression to examine these relationships and evaluate how accurately these characteristics predict housing prices.</p>
@@ -2307,7 +2308,7 @@ vertical-align: -.125em;
 <h3 class="anchored" data-anchor-id="exploratory-data-analysis-training-data-only">Exploratory data analysis (training data only)</h3>
 <p>We first summarize the training data (<a href="#tbl-eda" class="quarto-xref">Table 1</a>) and then plot sale price against each feature (<a href="#fig-eda" class="quarto-xref">Figure 1</a>).</p>
 <div id="cell-eda-summary" class="cell" data-execution_count="2">
-<div id="eda-summary" class="cell-output cell-output-display cell-output-markdown" data-execution_count="12">
+<div id="eda-summary" class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div id="tbl-eda" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-eda-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -2412,7 +2413,7 @@ Figure 1: Sale price against each of the three features in the training data (n
 <h3 class="anchored" data-anchor-id="model-comparison-with-cross-validation">Model comparison with cross-validation</h3>
 <p><a href="#tbl-cv" class="quarto-xref">Table 2</a> compares the baseline with the linear regression across the same five cross-validation folds in the training set.</p>
 <div id="cell-model-comparison" class="cell" data-execution_count="3">
-<div id="model-comparison" class="cell-output cell-output-display cell-output-markdown" data-execution_count="13">
+<div id="model-comparison" class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <div id="tbl-cv" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cv-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -2464,7 +2465,7 @@ Table 2: Mean and standard deviation of performance across the same five cross-
 <h3 class="anchored" data-anchor-id="final-evaluation-on-the-held-out-test-set">Final evaluation on the held-out test set</h3>
 <p><a href="#tbl-test" class="quarto-xref">Table 3</a> shows the performance of the final model on the 586 houses in the test set, which were not used in any earlier step. We include the baseline’s test performance for reference.</p>
 <div id="cell-linear-model-test" class="cell" data-execution_count="4">
-<div id="linear-model-test" class="cell-output cell-output-display cell-output-markdown" data-execution_count="14">
+<div id="linear-model-test" class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <div id="tbl-test" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-test-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -2517,7 +2518,7 @@ Figure 2: Predicted against actual sale price for the 586 houses in the test se
 <h3 class="anchored" data-anchor-id="what-the-fitted-model-says-about-each-feature">What the fitted model says about each feature</h3>
 <p><a href="#tbl-coef" class="quarto-xref">Table 4</a> shows the coefficients of the final model, fitted on the full training set. Each coefficient is the change in the predicted price associated with a one-unit increase in that feature, with the other two features held fixed.</p>
 <div id="cell-coefficients" class="cell" data-execution_count="5">
-<div id="coefficients" class="cell-output cell-output-display cell-output-markdown" data-execution_count="15">
+<div id="coefficients" class="cell-output cell-output-display cell-output-markdown" data-execution_count="5">
 <div id="tbl-coef" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-coef-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
