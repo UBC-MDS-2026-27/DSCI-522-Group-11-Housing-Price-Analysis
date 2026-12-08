@@ -45,11 +45,6 @@ We use **multiple linear regression**, which predicts the price as a weighted su
 
 Our main metric is the **root mean squared error (RMSE)**. It is the square root of the average squared difference between predicted and actual prices, so it is measured in US dollars and can be read as the size of a typical prediction error, with large errors counting extra. We chose it because the target is a dollar amount, so an error in dollars is easy to interpret, and because large mistakes on expensive houses are particularly costly. As a secondary metric we report **R²**, the share of the variation in price that the model explains (0 means no better than predicting the mean, 1 means perfect). On the test set we also report the **mean absolute error (MAE)**, the average size of the error without extra weight on large errors.
 
-### Data acquisition
-
-The code below downloads the data from the Journal of Statistics Education website and saves an unmodified copy in `data/raw/`. If the download fails (for example, when there is no internet connection), the code falls back to a copy that was downloaded previously.
-
-
 ### Cleaning
 
 We keep the target (sale price) and the three features in our question: living area, overall quality, and house age. We rename them to more readable, consistent names. Instead of the year a house was built we use its age, calculated as the reference year (2026) minus the year built, so that the feature is a number of years that is easy to interpret. The cleaned data are saved in `data/processed/`.
