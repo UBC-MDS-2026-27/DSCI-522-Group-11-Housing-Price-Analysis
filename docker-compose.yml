@@ -3,7 +3,7 @@
 
 services:
   analysis-env:
-    image: atinuke2001/dsci-522-group-11-housing-price-analysis:sha-22919bf
+    image: atinuke2001/dsci-522-group-11-housing-price-analysis:sha-1541928
     ports:
       - "2222:22"
     volumes:

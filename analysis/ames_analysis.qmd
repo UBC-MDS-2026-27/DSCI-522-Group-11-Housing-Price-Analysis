@@ -2,31 +2,181 @@
 title: "Relating Living Area, Year Built, and Quality to House Sale Prices in Ames, Iowa"
 author: "Nikita Wadnikop, Xiangtian Ji, Paromita Sengupta, Atinuke Wole-Ilori"
 date: today
+bibliography: references.bib
+csl: apa.csl
+link-citations: true
 format:
   html:
     toc: true
-    code-fold: true
     embed-resources: true
+execute:
+  echo: false
+  warning: false
 jupyter: python3
-
 ---
 
 ```{python}
 #| label: setup
+from pathlib import Path
+
+import numpy as np
 import pandas as pd
+from IPython.display import Markdown
+from sklearn.linear_model import LinearRegression
+
+ROOT = Path("..")
+TABLES = ROOT / "results" / "tables"
+FEATURES = ["living_area", "house_age", "overall_quality"]
+BASELINE = "Baseline (always predict the mean price)"
+LINEAR = "Multiple linear regression"
+BIG_AREA = 4000  # "very large house" threshold used in the text (sq ft)
+LOW_PRICE = 190_000  # "low price for its size" threshold used in the text (US$)
+
+
+# ---- helpers that turn numbers into text ---------------------------------
+def minus(text):
+    """Use a proper minus sign."""
+    return text.replace("-", "−")
+
+
+def usd(x, nearest=100):
+    """Dollars rounded to `nearest`, e.g. US$38,600."""
+    return f"US${round(x / nearest) * nearest:,.0f}"
+
+
+def dec(x, digits=2):
+    return minus(f"{x:.{digits}f}")
+
+
+def words(n):
+    names = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six",
+             7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+    return names.get(n, f"{n:,}")
+
+
+def cell(value):
+    """Format a number for a table cell."""
+    if pd.isna(value):
+        return "—"
+    return minus(f"{value:,.0f}" if float(value).is_integer() else f"{value:,.2f}")
+
+
+def md_table(df, caption, label, index_name, left_columns=()):
+    """A markdown table with a caption and a label, so Quarto numbers it."""
+
+    def esc(x):  # a lone $ would be read as the start of a math formula
+        return str(x).replace("$", "\\$")
+
+    columns = [index_name] + list(df.columns)
+    align = [":--"] + [":--" if c in left_columns else "--:" for c in df.columns]
+    lines = ["| " + " | ".join(esc(c) for c in columns) + " |", "|" + "|".join(align) + "|"]
+    for name, row in df.iterrows():
+        lines.append("| " + " | ".join(esc(v) for v in [name] + list(row)) + " |")
+    lines += ["", f": {caption} {{#{label}}}"]
+    return Markdown("\n".join(lines))
+
+
+# ---- data and saved results ----------------------------------------------
+raw = pd.read_csv(ROOT / "data" / "raw" / "AmesHousing.txt", sep="\t")
+cleaned = pd.read_csv(ROOT / "data" / "processed" / "ames_cleaned.csv")
+train = pd.read_csv(ROOT / "data" / "processed" / "ames_train.csv")
+test = pd.read_csv(ROOT / "data" / "processed" / "ames_test.csv")
+
+eda = pd.read_csv(TABLES / "eda_summary_stats.csv", index_col=0)
+cv = pd.read_csv(TABLES / "cv_model_comparison.csv", index_col=0)
+test_metrics = pd.read_csv(TABLES / "test_metrics.csv", index_col=0)
+coefs = pd.read_csv(TABLES / "coefficients.csv", index_col=0)
+
+# ---- sample sizes and data description -----------------------------------
+n_all, n_train, n_test = len(cleaned), len(train), len(test)
+n_all_s, n_train_s, n_test_s = f"{n_all:,}", f"{n_train:,}", f"{n_test:,}"
+pct_train = f"{n_train / n_all:.0%}"
+pct_test = f"{n_test / n_all:.0%}"
+n_columns = f"{raw.shape[1]}"
+year_first, year_last = int(raw["Yr Sold"].min()), int(raw["Yr Sold"].max())
+reference_year = int((cleaned["house_age"] + raw["Year Built"]).iloc[0])
+quality_range = f"{int(raw['Overall Qual'].min())}–{int(raw['Overall Qual'].max())}"
+quality_max = int(cleaned["overall_quality"].max())
+n_missing = int(raw[["Gr Liv Area", "Overall Qual", "SalePrice", "Year Built"]].isna().sum().sum())
+
+# ---- exploratory analysis (training data only) ---------------------------
+eda_values = eda.copy()
+eda_values.index = FEATURES + ["sale_price"]
+med_area = f"{eda_values.loc['living_area', 'Median']:,.0f}"
+med_age = f"{eda_values.loc['house_age', 'Median']:,.0f}"
+med_quality = f"{eda_values.loc['overall_quality', 'Median']:,.0f}"
+mean_price = usd(eda_values.loc["sale_price", "Mean"])
+
+corr = train[FEATURES + ["sale_price"]].corr()
+r_quality_price = dec(corr.loc["overall_quality", "sale_price"])
+r_area_price = dec(corr.loc["living_area", "sale_price"])
+r_age_price = dec(corr.loc["house_age", "sale_price"])
+r_quality_area = dec(corr.loc["overall_quality", "living_area"])
+r_quality_age = dec(corr.loc["overall_quality", "house_age"])
+
+big = train[train["living_area"] > BIG_AREA]
+n_big = words(len(big))
+n_big_cheap = words(int((big["sale_price"] < LOW_PRICE).sum()))
+big_area_s, low_price_s = f"{BIG_AREA:,}", usd(LOW_PRICE, 1)
+
+# ---- model results (saved tables) ----------------------------------------
+base_cv_rmse = usd(cv.loc[BASELINE, "RMSE, mean (US$)"])
+lin_cv_rmse = usd(cv.loc[LINEAR, "RMSE, mean (US$)"])
+cv_rmse_sd = usd(cv.loc[LINEAR, "RMSE, std. dev. (US$)"])
+base_cv_r2 = dec(cv.loc[BASELINE, "R², mean"], 3)
+lin_cv_r2 = dec(cv.loc[LINEAR, "R², mean"])
+
+lin_test = test_metrics.loc[LINEAR]
+base_test = test_metrics.loc[BASELINE]
+test_rmse = usd(lin_test["Test RMSE (US$)"])
+test_rmse_rounded = usd(lin_test["Test RMSE (US$)"], 1000)
+test_mae = usd(lin_test["Test MAE (US$)"])
+test_r2 = dec(lin_test["Test R²"])
+test_r2_pct = f"{lin_test['Test R²']:.0%}"
+unexplained_pct = f"{1 - lin_test['Test R²']:.0%}"
+base_test_rmse = usd(base_test["Test RMSE (US$)"])
+
+# ---- refit the final model to describe its test-set errors ---------------
+# (the saved tables do not contain the individual predictions)
+model = LinearRegression().fit(train[FEATURES], train["sale_price"])
+saved = coefs.loc[["Living area", "House age", "Overall quality"], "Change in predicted price (US$)"]
+assert np.allclose(model.coef_, saved.to_numpy(), atol=1), (
+    "Refitted coefficients do not match results/tables/coefficients.csv"
+)
+coef_area, coef_age, coef_quality = model.coef_
+predicted = model.predict(test[FEATURES])
+errors = test["sale_price"] - predicted
+by_prediction = np.argsort(predicted)
+half = len(predicted) // 2
+sd_low_half = usd(errors.iloc[by_prediction[:half]].std())
+sd_high_half = usd(errors.iloc[by_prediction[half:]].std())
+negative = test[predicted < 0]
+n_negative = words(len(negative)).capitalize()
+neg_area = f"{negative['living_area'].min():,} to {negative['living_area'].max():,}"
+neg_quality = " or ".join(str(q) for q in sorted(negative["overall_quality"].unique()))
+neg_age = f"{negative['house_age'].min()} to {negative['house_age'].max()}"
+
+c_quality = usd(coef_quality)
+c_area = usd(coef_area, 1)
+c_age = usd(abs(coef_age), 1)
+c_age_10 = usd(abs(coef_age) * 10)
+c_area_100 = usd(coef_area * 100)
+quality_in_sqft = f"{round(coef_quality / coef_area, -1):,.0f}"
 ```
 
 ## Summary
 
-This study investigates how living area, house age, and overall quality are associated with residential sale prices in Ames, Iowa. Using the Ames Housing dataset, we applied multiple linear regression to examine these relationships and predict housing prices. Our results show that larger living areas and higher overall quality ratings are associated with higher sale prices, while older houses generally have lower prices. The model explained approximately 76% of the variation in sale prices on the test set, with an RMSE of approximately US$38,600. These findings suggest that property characteristics can provide useful insights into housing values. However, the model does not account for other important factors, such as neighborhood and location, which may limit its predictive accuracy.
+Buying a house is the largest financial decision most households make, so knowing which features drive a house's price helps buyers avoid overpaying, helps sellers set realistic asking prices, and helps local governments assess property values fairly for tax purposes. This study investigates how living area, house age, and overall quality are associated with residential sale prices in Ames, Iowa. Using the Ames Housing dataset, we applied multiple linear regression to examine these relationships and predict housing prices. Our results show that larger living areas and higher overall quality ratings are associated with higher sale prices, while older houses generally have lower prices, and that overall quality has the strongest relationship with price. The model explained approximately 76% of the variation in sale prices on the test set, with an RMSE of approximately US$38,600, which is about half the error of a baseline model that always predicts the average price. These findings suggest that property characteristics can provide useful insights into housing values. However, the model does not account for other important factors, such as neighborhood and location, which may limit its predictive accuracy.
 
 ## Introduction
 
-Housing prices are influenced by various factors, including property size, age, quality, and location. Understanding these relationships can help buyers, sellers, and real estate professionals make informed decisions. Previous research has shown that property characteristics play an important role in determining housing values (Rosen, 1974; Sirmans et al., 2005).
+A house is usually the largest purchase that a household makes, and for many families it is also their largest source of wealth. Because so much money is at stake, many different people need to understand what makes one house worth more than another. Buyers want to know whether an asking price is fair, sellers want to set a price that is realistic, lenders need to check that a house is worth the amount of the mortgage, and local governments estimate the value of every house to calculate property taxes. If these groups misjudge how much a feature such as extra living space or better construction quality is worth, buyers may overpay, sellers may lose money, and property taxes may be unfair to some homeowners.
+
+Housing prices are influenced by various factors, including property size, age, quality, and location. Understanding these relationships can help buyers, sellers, and real estate professionals make informed decisions. Previous research has shown that property characteristics play an important role in determining housing values (Rosen, 1974; Sirmans et al., 2005). Many of these characteristics, such as size and age, are easy to measure, so if they explain a large part of a house's price, they could give people a quick and transparent first estimate of what a house is worth.
 
 In this study, we investigate how living area, house age, and overall quality are associated with residential sale prices in Ames, Iowa, and how well these characteristics can predict sale prices.
 
-We use the Ames Housing dataset (De Cock, 2011), which contains 2,930 residential property sales from 2006 to 2010. Each row represents a property sale. Our explanatory variables are living area (square feet), house age (2026 minus year built), and overall quality (rated 1–10). The response variable is sale price in US dollars.
+We use the Ames Housing dataset [@decock2011], which contains `{python} n_all_s` residential property sales from `{python} year_first` to `{python} year_last`. Each row represents a property sale. Our explanatory variables are living area (square feet), house age (`{python} reference_year` minus year built), and overall quality (rated `{python} quality_range`). The response variable is sale price in US dollars.
 
 We use multiple linear regression to examine these relationships and evaluate how accurately these characteristics predict housing prices.
 
@@ -37,41 +187,53 @@ The scripts in `scripts/` prepare the data, fit and evaluate the models, and sav
 
 ### Overview of the approach
 
-We used Python with pandas for data handling, scikit-learn for the split, pipeline, and model (Pedregosa et al., 2011), and Altair for the figures (VanderPlas et al., 2018). We followed the same steps in order, and we describe each below. First, we downloaded the data from its original source and saved an unmodified copy. Second, we selected and cleaned the four columns we need and saved the result. Third, **before looking at the data in any detail**, we split it into a training set (80%) and a test set (20%). Fourth, we explored the training set only, with summary statistics and a plot. Fifth, we built a preprocessing and modelling pipeline and compared a baseline to a multiple linear regression using five-fold cross-validation on the training set. Last, we evaluated the final model once on the test set.
+We used Python with pandas for data handling, scikit-learn for the split, pipeline, and model [@pedregosa2011], and Altair for the figures [@vanderplas2018]. We followed the same steps in order, and we describe each below. First, we downloaded the data from its original source and saved an unmodified copy. Second, we checked the raw data, then selected and cleaned the four columns we need and saved the result. Third, **before looking at the data in any detail**, we split it into a training set (`{python} pct_train`) and a test set (`{python} pct_test`). Fourth, we explored the training set only, with summary statistics and a plot. Fifth, we built a preprocessing and modelling pipeline and compared a baseline to a multiple linear regression using five-fold cross-validation on the training set. Last, we evaluated the final model once on the test set.
 
 ### Model and metrics
 
-We use **multiple linear regression**, which predicts the price as a weighted sum of the features plus an intercept. We chose it for three reasons. It matches our question directly, because each fitted weight (coefficient) states how many dollars of price are associated with one more unit of a feature when the others are held fixed. It follows the hedonic pricing tradition described in the Introduction (Rosen, 1974). And it is a transparent, easily explained method that works as a sensible first model on a data set of this size (Hastie et al., 2009). To judge whether the model has learned anything useful, we compare it with a **baseline** that ignores all features and predicts the average training price for every house.
+We use **multiple linear regression**, which predicts the price as a weighted sum of the features plus an intercept. We chose it for three reasons. It matches our question directly, because each fitted weight (coefficient) states how many dollars of price are associated with one more unit of a feature when the others are held fixed. It follows the hedonic pricing tradition described in the Introduction [@rosen1974]. And it is a transparent, easily explained method that works as a sensible first model on a data set of this size [@hastie2009]. To judge whether the model has learned anything useful, we compare it with a **baseline** that ignores all features and predicts the average training price for every house.
 
 Our main metric is the **root mean squared error (RMSE)**. It is the square root of the average squared difference between predicted and actual prices, so it is measured in US dollars and can be read as the size of a typical prediction error, with large errors counting extra. We chose it because the target is a dollar amount, so an error in dollars is easy to interpret, and because large mistakes on expensive houses are particularly costly. As a secondary metric we report **R²**, the share of the variation in price that the model explains (0 means no better than predicting the mean, 1 means perfect). On the test set we also report the **mean absolute error (MAE)**, the average size of the error without extra weight on large errors.
 
+### Data validation
+
+Right after reading the raw file, we checked its format, column names, empty rows, missing values (at most 5% per column we use), data types, duplicate rows, value ranges, the category levels of overall quality, and the distribution of sale price. If one of these checks fails, the analysis stops with an error. Only the checks for unusual values give a warning instead, because the data legitimately include very large houses and a few houses sold before they were finished. After the split, we also checked the correlations between each feature and price, and between the features themselves, using the training set only, so that the test set did not influence any validation decision.
+
 ### Cleaning
 
-We keep the target (sale price) and the three features in our question: living area, overall quality, and house age. We rename them to more readable, consistent names. Instead of the year a house was built we use its age, calculated as the reference year (2026) minus the year built, so that the feature is a number of years that is easy to interpret. The cleaned data are saved in `data/processed/`.
+We keep the target (sale price) and the three features in our question: living area, overall quality, and house age. We rename them to more readable, consistent names. Instead of the year a house was built we use its age, calculated as the reference year (`{python} reference_year`) minus the year built, so that the feature is a number of years that is easy to interpret. The cleaned data are saved in `data/processed/`.
 
 
 ### Training and testing data
 
-We split the data 80% / 20% into training and test sets (2,344 and 586 houses) with a fixed random seed so that the split can be reproduced. We do this **before any exploratory analysis or preprocessing**, so that the test set cannot influence any decision we make, which avoids leaking information from the test set into the model. From this point on, the test set is used only once, for the final evaluation.
+We split the data `{python} pct_train` / `{python} pct_test` into training and test sets (`{python} n_train_s` and `{python} n_test_s` houses) with a fixed random seed so that the split can be reproduced. We do this **before any exploratory analysis or preprocessing**, so that the test set cannot influence any decision we make, which avoids leaking information from the test set into the model. From this point on, the test set is used only once, for the final evaluation.
 
 
 ### Exploratory data analysis (training data only)
 
-We first summarize the training data (Table 1) and then plot sale price against each feature (Figure 1).
-
-**Table 1. Summary statistics of the training data (n = 2,344), with each feature's correlation with sale price.**
+We first summarize the training data (@tbl-eda) and then plot sale price against each feature (@fig-eda).
 
 ```{python}
 #| label: eda-summary
-pd.read_csv("../results/tables/eda_summary_stats.csv", index_col=0)
+eda_table = eda.copy()
+for column in ["Mean", "Std. dev.", "Min", "Median", "Max"]:
+    eda_table[column] = eda_table[column].map(cell)
+eda_table["Correlation with price"] = eda_table["Correlation with price"].map(
+    lambda r: "—" if pd.isna(r) else dec(r)
+)
+md_table(
+    eda_table,
+    f"Summary statistics of the training data (n = {n_train_s}), with each feature's correlation with sale price.",
+    "tbl-eda",
+    "Variable",
+)
 ```
 
-
-![Sale price against each of the three features in the training data (n = 2,344). Each blue dot is one house; dots are semi-transparent so that dense regions look darker, and overall quality is shown with a small horizontal jitter because it only takes whole-number values. The red line is the straight-line (linear) trend.](../results/figures/eda_price_vs_features.png){#fig-eda}
+![Sale price against each of the three features in the training data (n = `{python} n_train_s`). Each blue dot is one house; dots are semi-transparent so that dense regions look darker, and overall quality is shown with a small horizontal jitter because it only takes whole-number values. The red line is the straight-line (linear) trend.](../results/figures/eda_price_vs_features.png){#fig-eda width="100%" fig-alt="Three scatter plots of sale price against living area, house age and overall quality, each with a red straight trend line: price rises with living area and quality and falls with age."}
 
 ### Preprocessing pipeline and baseline
 
-All three features are numeric, and we keep them in their original units (linear regression does not require rescaling, and the original units let us read the coefficients directly in dollars). None of the four columns has missing values in this data, but we include median imputation in the pipeline as a safeguard so that the same pipeline would still work on data with gaps. The imputer is fitted inside each cross-validation fold, so no information leaks from the held-out fold.
+All three features are numeric, and we keep them in their original units (linear regression does not require rescaling, and the original units let us read the coefficients directly in dollars). The four columns have `{python} n_missing` missing values in this data, but we include median imputation in the pipeline as a safeguard so that the same pipeline would still work on data with gaps. The imputer is fitted inside each cross-validation fold, so no information leaks from the held-out fold.
 
 We evaluate the mean-prediction baseline using five-fold cross-validation within the training set: the training set is divided into five parts, and each part in turn is held out while the model is fitted on the other four. In each fold, the baseline predicts the mean price of that fold's training houses.
 
@@ -88,79 +250,104 @@ Finally, we fit the pipeline on the full training set and evaluate it once on th
 
 ### Exploring the training data
 
-Table 1 shows the training data. Houses in the training set have a median living area of 1,450 sq ft, a median age of 53 years, and a median overall quality of 6 out of 10, with a mean price of about US\$181,000. All three features are associated with price in the expected direction. Overall quality has the strongest correlation with price (0.80), followed by living area (0.70), while age has a moderate negative correlation (−0.56). Figure 1 shows these relationships: price rises with living area and with quality (more steeply at the higher quality ratings), and falls with age. Figure 1 also shows that the spread of prices is wider for bigger, newer, and higher-quality houses, and that a handful of very large houses sell at much lower prices than the trend suggests (five training houses have more than 4,000 sq ft of living area, and three of them sold for less than US\$190,000).
+@tbl-eda shows the training data. Houses in the training set have a median living area of `{python} med_area` sq ft, a median age of `{python} med_age` years, and a median overall quality of `{python} med_quality` out of `{python} quality_max`, with a mean price of about `{python} mean_price`. All three features are associated with price in the expected direction. Overall quality has the strongest correlation with price (`{python} r_quality_price`), followed by living area (`{python} r_area_price`), while age has a moderate negative correlation (`{python} r_age_price`). @fig-eda shows these relationships: price rises with living area and with quality (more steeply at the higher quality ratings), and falls with age. @fig-eda also shows that the spread of prices is wider for bigger, newer, and higher-quality houses, and that a handful of very large houses sell at much lower prices than the trend suggests (`{python} n_big` training houses have more than `{python} big_area_s` sq ft of living area, and `{python} n_big_cheap` of them sold for less than `{python} low_price_s`).
 
-The three features are also related to each other in the training data. Overall quality is moderately correlated with living area (0.57) and negatively correlated with age (−0.60), so newer houses tend to be rated higher. This is relevant for interpreting the model below.
+The three features are also related to each other in the training data. Overall quality is moderately correlated with living area (`{python} r_quality_area`) and negatively correlated with age (`{python} r_quality_age`), so newer houses tend to be rated higher. This is relevant for interpreting the model below.
 
 ### Model comparison with cross-validation
 
-Table 2 compares the baseline with the linear regression across the same five cross-validation folds in the training set.
-
-**Table 2. Mean and standard deviation of performance across the same five cross-validation folds in the training set (lower RMSE and higher R² are better).**
+@tbl-cv compares the baseline with the linear regression across the same five cross-validation folds in the training set.
 
 ```{python}
 #| label: model-comparison
-pd.read_csv("../results/tables/cv_model_comparison.csv", index_col=0)
+cv_table = cv.copy()
+for column in ["RMSE, mean (US$)", "RMSE, std. dev. (US$)"]:
+    cv_table[column] = cv_table[column].map(lambda v: f"{v:,.0f}")
+for column in ["R², mean", "R², std. dev."]:
+    cv_table[column] = cv_table[column].map(lambda v: dec(v, 3))
+md_table(
+    cv_table,
+    "Mean and standard deviation of performance across the same five cross-validation folds in the training set (lower RMSE and higher R² are better).",
+    "tbl-cv",
+    "Model",
+)
 ```
 
-The baseline has an RMSE of about US\$80,000 and an R² of essentially zero (−0.004), which is what we expect from a model that always predicts the average; its R² is very slightly negative because each fold's average is not exactly the average of the held-out fold. The linear regression reduces the RMSE to about US\$39,800, roughly half the baseline error, and raises R² to about 0.75. The fold-to-fold variation (a standard deviation of about US\$4,700 in RMSE) is much smaller than the gap between the two models, so the improvement is not an accident of one particular fold.
+The baseline has an RMSE of about `{python} base_cv_rmse` and an R² of essentially zero (`{python} base_cv_r2`), which is what we expect from a model that always predicts the average; its R² is very slightly negative because each fold's average is not exactly the average of the held-out fold. The linear regression reduces the RMSE to about `{python} lin_cv_rmse`, roughly half the baseline error, and raises R² to about `{python} lin_cv_r2`. The fold-to-fold variation (a standard deviation of about `{python} cv_rmse_sd` in RMSE) is much smaller than the gap between the two models, so the improvement is not an accident of one particular fold.
 
 ### Final evaluation on the held-out test set
 
-Table 3 shows the performance of the final model on the 586 houses in the test set, which were not used in any earlier step. We include the baseline's test performance for reference.
-
-**Table 3. Performance on the held-out test set (n = 586).**
+@tbl-test shows the performance of the final model on the `{python} n_test_s` houses in the test set, which were not used in any earlier step. We include the baseline's test performance for reference.
 
 ```{python}
 #| label: linear-model-test
-pd.read_csv("../results/tables/test_metrics.csv", index_col=0)
+test_table = test_metrics.copy()
+for column in ["Test RMSE (US$)", "Test MAE (US$)"]:
+    test_table[column] = test_table[column].map(lambda v: f"{v:,.0f}")
+test_table["Test R²"] = test_table["Test R²"].map(
+    lambda v: dec(abs(v) if round(v, 3) == 0 else v, 3)
+)
+md_table(
+    test_table,
+    f"Performance on the held-out test set (n = {n_test_s}).",
+    "tbl-test",
+    "Model",
+)
 ```
 
-On the test set the linear model has an RMSE of about US\$38,600, an MAE of about US\$28,100, and an R² of 0.76, compared with an RMSE of about US\$78,900 for the baseline. These test results are very close to the cross-validation results in Table 2 (an RMSE of about US\$39,800 and an R² of about 0.75), which suggests that the model's performance in cross-validation was not overly optimistic. Relative to the mean sale price of about US\$181,000, a typical error of US\$38,600 is about one fifth of the price of an average house.
+On the test set the linear model has an RMSE of about `{python} test_rmse`, an MAE of about `{python} test_mae`, and an R² of `{python} test_r2`, compared with an RMSE of about `{python} base_test_rmse` for the baseline. These test results are very close to the cross-validation results in @tbl-cv (an RMSE of about `{python} lin_cv_rmse` and an R² of about `{python} lin_cv_r2`), which suggests that the model's performance in cross-validation was not overly optimistic. Relative to the mean sale price of about `{python} mean_price`, a typical error of `{python} test_rmse` is about one fifth of the price of an average house.
 
-Figure 2 compares the model's predictions with the actual sale prices in the test set. The points follow the dashed line of perfect prediction closely at lower and middle prices, but they scatter more widely around it for expensive houses, and the model tends to predict too low for the most expensive houses. The test-set errors were smaller in dollar terms for houses with lower predicted prices than for houses with higher predicted prices (a standard deviation of about US\$25,500 for the half of the test houses with the lower predictions, compared with about US\$48,000 for the other half). Two test houses (both small, with an overall quality rating of 1 or 2 and built about 80 to 100 years ago) received a *negative* predicted price.
+@fig-predictions compares the model's predictions with the actual sale prices in the test set. The points follow the dashed line of perfect prediction closely at lower and middle prices, but they scatter more widely around it for expensive houses, and the model tends to predict too low for the most expensive houses. The test-set errors were smaller in dollar terms for houses with lower predicted prices than for houses with higher predicted prices (a standard deviation of about `{python} sd_low_half` for the half of the test houses with the lower predictions, compared with about `{python} sd_high_half` for the other half). `{python} n_negative` test houses (living areas of `{python} neg_area` sq ft, overall quality ratings of `{python} neg_quality`, and house ages of `{python} neg_age` years) received a *negative* predicted price.
 
 
-![Predicted against actual sale price for the 586 houses in the test set. Each blue dot is one house, semi-transparent to show overlap. The red dashed line shows perfect prediction (predicted price = actual price); points above the line are over-predictions and points below it are under-predictions.](../results/figures/test_predicted_vs_actual.png){#fig-predictions}
+![Predicted against actual sale price for the `{python} n_test_s` houses in the test set. Each blue dot is one house, semi-transparent to show overlap. The red dashed line shows perfect prediction (predicted price = actual price); points above the line are over-predictions and points below it are under-predictions.](../results/figures/test_predicted_vs_actual.png){#fig-predictions width="60%" fig-alt="Scatter plot of predicted against actual sale price for the test houses, with a red dashed diagonal line for perfect prediction."}
 
 ### What the fitted model says about each feature
 
-Table 4 shows the coefficients of the final model, fitted on the full training set. Each coefficient is the change in the predicted price associated with a one-unit increase in that feature, with the other two features held fixed.
-
-**Table 4. Coefficients of the multiple linear regression fitted on the training set (n = 2,344).**
+@tbl-coef shows the coefficients of the final model, fitted on the full training set. Each coefficient is the change in the predicted price associated with a one-unit increase in that feature, with the other two features held fixed.
 
 ```{python}
 #| label: coefficients
-pd.read_csv("../results/tables/coefficients.csv", index_col=0)
+coef_table = coefs.copy()
+coef_table["Change in predicted price (US$)"] = coef_table[
+    "Change in predicted price (US$)"
+].map(cell)
+md_table(
+    coef_table,
+    f"Coefficients of the multiple linear regression fitted on the training set (n = {n_train_s}).",
+    "tbl-coef",
+    "Term",
+    left_columns=["Per"],
+)
 ```
 
-Holding the other two features fixed, each additional point of overall quality is associated with about US\$26,400 higher price, each additional square foot of living area with about US\$62 higher price, and each additional year of age with about US\$485 lower price. For example, ten extra years of age corresponds to about US\$4,800 less, and 100 extra square feet to about US\$6,200 more.
+Holding the other two features fixed, each additional point of overall quality is associated with about `{python} c_quality` higher price, each additional square foot of living area with about `{python} c_area` higher price, and each additional year of age with about `{python} c_age` lower price. For example, ten extra years of age corresponds to about `{python} c_age_10` less, and 100 extra square feet to about `{python} c_area_100` more.
 
 ## Discussion
 
 ### Summary of findings
 
-Our question was how well the living area, the age, and the overall quality of a house predict its sale price in Ames, and how each feature is associated with price. The answer is that these three features alone predict sale price reasonably well. A multiple linear regression cut the typical prediction error roughly in half compared with always guessing the average price (a test RMSE of about US\$38,600 against about US\$78,900), and it explained about 76% of the variation in sale prices of houses it had not seen. The cross-validation and test results agree, so we have no sign of overfitting. Quality, size, and age each contribute in the expected direction when the others are held fixed.
+Our question was how well the living area, the age, and the overall quality of a house predict its sale price in Ames, and how each feature is associated with price. The answer is that these three features alone predict sale price reasonably well. A multiple linear regression cut the typical prediction error roughly in half compared with always guessing the average price (a test RMSE of about `{python} test_rmse` against about `{python} base_test_rmse`), and it explained about `{python} test_r2_pct` of the variation in sale prices of houses it had not seen. The cross-validation and test results agree, so we have no sign of overfitting. Quality, size, and age each contribute in the expected direction when the others are held fixed.
 
 ### What this means in the real-world context
 
-In practical terms, the model gives a quick "ballpark" price from three facts that are easy to look up. A typical error of around US\$39,000 is useful for a first estimate or for flagging properties that look very far from the expected price, but it is too large for the model to replace an appraisal: for a house selling at the mean price, the error is around a fifth of the price. The coefficients also give a concrete way of comparing features. One additional point of overall quality is associated with about as much price as roughly 420 additional square feet of living area (26,400 divided by 62), which suggests that quality of materials and finish is a major driver of value, comparable to substantial additions of space. This is consistent with the hedonic view that buyers pay for a bundle of characteristics (Rosen, 1974; Sirmans et al., 2005).
+In practical terms, the model gives a quick "ballpark" price from three facts that are easy to look up. A typical error of around `{python} test_rmse_rounded` is useful for a first estimate or for flagging properties that look very far from the expected price, but it is too large for the model to replace an appraisal: for a house selling at the mean price, the error is around a fifth of the price. The coefficients also give a concrete way of comparing features. One additional point of overall quality is associated with about as much price as roughly `{python} quality_in_sqft` additional square feet of living area (`{python} c_quality` divided by `{python} c_area`), which suggests that quality of materials and finish is a major driver of value, comparable to substantial additions of space. This is consistent with the hedonic view that buyers pay for a bundle of characteristics [@rosen1974; @sirmans2005].
 
 ### Was this what we expected?
 
-Partly. We expected price to rise with size and quality and to fall with age, and the signs of all three coefficients agree with this. We also expected quality to be the strongest single predictor, and it was (a correlation of 0.80 with price). What was less obvious was how small the age coefficient is: age had a clear negative correlation with price (−0.56) on its own, but when quality and living area are held fixed, a year of age is associated with only about US\$485 less. A likely explanation is that age and quality are strongly related in this data (a correlation of −0.60 in the training set), so much of the apparent effect of age is picked up by the quality rating. We did not test this explanation directly, for example by fitting a model with and without quality, so it should be treated as a hypothesis. We also did not expect the model to produce negative prices, which is a clear sign that a straight-line model is too simple at the low end of the market.
+Partly. We expected price to rise with size and quality and to fall with age, and the signs of all three coefficients agree with this. We also expected quality to be the strongest single predictor, and it was (a correlation of `{python} r_quality_price` with price). What was less obvious was how small the age coefficient is: age had a clear negative correlation with price (`{python} r_age_price`) on its own, but when quality and living area are held fixed, a year of age is associated with only about `{python} c_age` less. A likely explanation is that age and quality are strongly related in this data (a correlation of `{python} r_quality_age` in the training set), so much of the apparent effect of age is picked up by the quality rating. We did not test this explanation directly, for example by fitting a model with and without quality, so it should be treated as a hypothesis. We also did not expect the model to produce negative prices, which is a clear sign that a straight-line model is too simple at the low end of the market.
 
 ### Assumptions and limitations
 
-- **Linearity and additivity.** Linear regression assumes that each feature changes the price by the same dollar amount at every level, and that the effects simply add up. Figure 1 suggests this is only approximately true; for example, price rises more steeply at the higher quality ratings. A larger share of the variation might be explained if the model allowed curved relationships or interactions.
-- **Unequal error spread.** Errors were noticeably larger for expensive houses (Figure 2 and the standard deviations reported in the Results). Linear regression is typically fitted assuming errors of similar size at every price level, so RMSE is a summary that hides the fact that predictions are less reliable for expensive houses. Modelling the logarithm of price is a common remedy that would also rule out negative predictions, but we did not try it, to keep the model's coefficients interpretable in dollars.
-- **Unusual houses.** The training data include five houses with more than 4,000 sq ft of living area, three of which sold at low prices for their size. We kept them, because removing observations after seeing the training data is a judgement call we did not want to make without a clear rule, but they can influence the fitted line.
-- **Few features.** We used only three features. The data set has 82 columns, including the neighborhood, lot size, garage, and basement, and the unexplained 24% of the variation in price is probably due in large part to such missing information. Location in particular is a major driver of house prices, and our model ignores it.
+- **Linearity and additivity.** Linear regression assumes that each feature changes the price by the same dollar amount at every level, and that the effects simply add up. @fig-eda suggests this is only approximately true; for example, price rises more steeply at the higher quality ratings. A larger share of the variation might be explained if the model allowed curved relationships or interactions.
+- **Unequal error spread.** Errors were noticeably larger for expensive houses (@fig-predictions and the standard deviations reported in the Results). Linear regression is typically fitted assuming errors of similar size at every price level, so RMSE is a summary that hides the fact that predictions are less reliable for expensive houses. Modelling the logarithm of price is a common remedy that would also rule out negative predictions, but we did not try it, to keep the model's coefficients interpretable in dollars.
+- **Unusual houses.** The training data include `{python} n_big` houses with more than `{python} big_area_s` sq ft of living area, `{python} n_big_cheap` of which sold at low prices for their size. We kept them, because removing observations after seeing the training data is a judgement call we did not want to make without a clear rule, but they can influence the fitted line.
+- **Few features.** We used only three features. The data set has `{python} n_columns` columns, including the neighborhood, lot size, garage, and basement, and the unexplained `{python} unexplained_pct` of the variation in price is probably due in large part to such missing information. Location in particular is a major driver of house prices, and our model ignores it.
 - **The overall quality rating is subjective.** It is assigned by an assessor, not measured, and it already reflects judgements about material and finish that may be correlated with price itself.
-- **Age is measured from 2026.** We computed the age as 2026 minus the year built for all houses, although the houses were sold between 2006 and 2010. This is only a constant shift for each house and does not change the ordering of the ages, but the age at the time of sale would be a more natural measure.
+- **Age is measured from `{python} reference_year`.** We computed the age as `{python} reference_year` minus the year built for all houses, although the houses were sold between `{python} year_first` and `{python} year_last`. This is only a constant shift for each house and does not change the ordering of the ages, but the age at the time of sale would be a more natural measure.
 - **Association, not causation.** The coefficients describe how prices differ between houses in this data, not what would happen if a particular house were renovated. A higher quality rating is also correlated with features we did not include.
 - **Scope.** The data describe one small city over five years that include the 2008 financial crisis and housing downturn. The relationships may not hold in other cities, or in the market today.
-- **A single split.** We evaluated on one random test set of 586 houses. The cross-validation spread (about US\$4,700 in RMSE) shows that the exact RMSE depends on which houses are included, so differences of a few thousand dollars should not be over-interpreted.
+- **A single split.** We evaluated on one random test set of `{python} n_test_s` houses. The cross-validation spread (about `{python} cv_rmse_sd` in RMSE) shows that the exact RMSE depends on which houses are included, so differences of a few thousand dollars should not be over-interpreted.
 
 ### Impact
 
@@ -168,14 +355,9 @@ Models of this kind could help assessors and lenders to flag properties whose pr
 
 ### Future questions
 
-This work leads to several follow-up questions. How much does accuracy improve if we add neighborhood and lot characteristics, and does location matter more than quality? Would predicting the logarithm of price, or using a more flexible method such as a regularized regression or a tree-based model, reduce the large errors for expensive houses and avoid negative predictions (Hastie et al., 2009)? Does the relationship between age and price change when quality is left out of the model, as we suspect? Do the same coefficients hold in other cities and in more recent years? Finally, are the model's errors spread fairly across neighborhoods and price levels, which matters if such a model were ever used in assessment or lending?
+This work leads to several follow-up questions. How much does accuracy improve if we add neighborhood and lot characteristics, and does location matter more than quality? Would predicting the logarithm of price, or using a more flexible method such as a regularized regression or a tree-based model, reduce the large errors for expensive houses and avoid negative predictions [@hastie2009]? Does the relationship between age and price change when quality is left out of the model, as we suspect? Do the same coefficients hold in other cities and in more recent years? Finally, are the model's errors spread fairly across neighborhoods and price levels, which matters if such a model were ever used in assessment or lending?
 
 ## References
 
-- De Cock, D. (2011). Ames, Iowa: Alternative to the Boston Housing Data as an End of Semester Regression Project. *Journal of Statistics Education, 19*(3), 1–15. <https://doi.org/10.1080/10691898.2011.11889627>
-- Harrison, D., & Rubinfeld, D. L. (1978). Hedonic housing prices and the demand for clean air. *Journal of Environmental Economics and Management, 5*(1), 81–102. <https://doi.org/10.1016/0095-0696(78)90006-2>
-- Hastie, T., Tibshirani, R., & Friedman, J. (2009). *The Elements of Statistical Learning: Data Mining, Inference, and Prediction* (2nd ed.). Springer.
-- Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., … Duchesnay, É. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research, 12*, 2825–2830.
-- Rosen, S. (1974). Hedonic prices and implicit markets: Product differentiation in pure competition. *Journal of Political Economy, 82*(1), 34–55. <https://doi.org/10.1086/260169>
-- Sirmans, G. S., Macpherson, D. A., & Zietz, E. N. (2005). The composition of hedonic pricing models. *Journal of Real Estate Literature, 13*(1), 3–43.
-- VanderPlas, J., Granger, B., Heer, J., Moritz, D., Wongsuphasawat, K., Satyanarayan, A., … Sievert, S. (2018). Altair: Interactive statistical visualizations for Python. *Journal of Open Source Software, 3*(32), 1057. <https://doi.org/10.21105/joss.01057>
+::: {#refs}
+:::
