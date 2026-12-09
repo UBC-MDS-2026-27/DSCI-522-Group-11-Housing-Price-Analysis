@@ -20,6 +20,7 @@ Example (from the project root):
         --seed 552
 """
 
+import sys
 import warnings
 from pathlib import Path
 
@@ -27,6 +28,10 @@ import click
 import pandas as pd
 import pandera.pandas as pa
 from sklearn.model_selection import train_test_split
+
+# let the script find the helper functions in src folder
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src.check_file_format import check_file_format  # noqa: E402
 
 # raw columns the analysis uses
 USED_RAW = ["Gr Liv Area", "Overall Qual", "SalePrice", "Year Built"]
@@ -104,17 +109,6 @@ raw_content_schema = pa.DataFrameSchema(
     ],
     strict=False,
 )
-
-
-def check_file_format(path):
-    """1. Correct file format: .txt (tab) or .csv (comma), several columns."""
-    if path.suffix not in {".txt", ".csv"}:
-        raise click.ClickException(f"Unexpected file type {path.suffix!r}")
-    sep = "\t" if path.suffix == ".txt" else ","
-    first_line = path.read_text(encoding="utf-8", errors="strict").split("\n", 1)[0]
-    if sep not in first_line:
-        raise click.ClickException(f"{path.name}: no {sep!r} delimiter in header")
-    return sep
 
 
 # ----------------------------------------------------------- training data

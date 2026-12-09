@@ -19,3 +19,8 @@ dependencies = [
 
 [tool.uv]
 add-bounds = "exact"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]
