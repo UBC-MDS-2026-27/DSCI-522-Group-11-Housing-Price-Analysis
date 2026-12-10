@@ -11,7 +11,8 @@ data/raw/AmesHousing.txt : scripts/download_data.py
 
 # 2. cleaning and splitting the data with clean_split_data.py
 # It writes: ames_cleaned.csv, ames_train.csv, ames_test.csv
-data/processed/ames_train.csv data/processed/ames_test.csv data/processed/ames_cleaned.csv: data/raw/AmesHousing.txt scripts/clean_split_data.py
+data/processed/ames_train.csv data/processed/ames_test.csv data/processed/ames_cleaned.csv: data/raw/AmesHousing.txt scripts/clean_split_data.py \
+src/check_file_format.py
 	uv run python scripts/clean_split_data.py \
         --raw-data data/raw/AmesHousing.txt \
         --write-to data/processed \
@@ -52,7 +53,7 @@ analysis/ames_analysis.html: analysis/ames_analysis.qmd \
 
 
 # publish the report on GitHub Pages, which serves the docs/ folder:
-# copy the rendered report to docs/index.html, and the PDF next to it.
+# copy the rendered report to docs/index.html
 publish : docs/index.html
 
 docs/index.html : analysis/ames_analysis.html
