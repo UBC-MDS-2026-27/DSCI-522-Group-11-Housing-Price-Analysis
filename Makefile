@@ -1,4 +1,4 @@
-.PHONY : all clean publish
+.PHONY : all clean publish test
 
 all : publish
 
@@ -12,7 +12,7 @@ data/raw/AmesHousing.txt : scripts/download_data.py
 # 2. cleaning and splitting the data with clean_split_data.py
 # It writes: ames_cleaned.csv, ames_train.csv, ames_test.csv
 data/processed/ames_train.csv data/processed/ames_test.csv data/processed/ames_cleaned.csv: data/raw/AmesHousing.txt scripts/clean_split_data.py \
-src/check_file_format.py
+src/check_file_format.py src/iqr_outlier_share_ok.py
 	uv run python scripts/clean_split_data.py \
         --raw-data data/raw/AmesHousing.txt \
         --write-to data/processed \
@@ -42,7 +42,10 @@ data/processed/ames_train.csv data/processed/ames_test.csv scripts/fit_evaluate_
 			--seed 552
 
 # render the HTML report.
-analysis/ames_analysis.html: analysis/ames_analysis.qmd \
+analysis/ames_analysis.html:
+	analysis/references.bib \
+    analysis/apa.csl \
+	analysis/ames_analysis.qmd \
     results/tables/eda_summary_stats.csv \
     results/figures/eda_price_vs_features.png \
     results/tables/cv_model_comparison.csv \
@@ -61,6 +64,9 @@ docs/index.html : analysis/ames_analysis.html
 	cp analysis/ames_analysis.html docs/index.html
 	touch docs/.nojekyll
 
+# run the unit tests for the functions in src/
+test :
+	uv run pytest
 
 # delete everything the pipeline made
 clean :

@@ -23,27 +23,19 @@ Example (from the project root):
 import sys
 import warnings
 from pathlib import Path
-
 import click
 import pandas as pd
 import pandera.pandas as pa
 from sklearn.model_selection import train_test_split
+from src.iqr_outlier_share_ok import iqr_outlier_share_ok
 
 # let the script find the helper functions in src folder
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src.check_file_format import check_file_format  # noqa: E402
+from src.check_file_format import check_file_format
 
 # raw columns the analysis uses
 USED_RAW = ["Gr Liv Area", "Overall Qual", "SalePrice", "Year Built"]
 MAX_MISSING_SHARE = 0.05  # expected threshold: <= 5% missing per used column
-
-
-def iqr_outlier_share_ok(series, max_share=0.03):
-    """True if at most max_share of values lie beyond 3 IQRs from the quartiles."""
-    q1, q3 = series.quantile([0.25, 0.75])
-    iqr = q3 - q1
-    outside = (series < q1 - 3 * iqr) | (series > q3 + 3 * iqr)
-    return outside.mean() <= max_share
 
 
 # ---------------------------------------------------------------- raw data
