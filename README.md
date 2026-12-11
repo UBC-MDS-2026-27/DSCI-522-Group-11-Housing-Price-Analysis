@@ -11,185 +11,109 @@
 
 ## Summary
 
-We investigate how well living area, house age, and overall quality predict residential sale prices in Ames, Iowa. Using the Ames Housing dataset (De Cock, 2011), which contains 2,930 sales from 2006 to 2010, we compared a multiple linear regression with a baseline that predicts the mean sale price. Larger living areas and higher quality were associated with higher prices, while older houses tended to sell for less. On the test set, the regression explained approximately 76% of price variation and achieved an RMSE of approximately US$38,600, compared with US$78,900 for the baseline. These findings show that a few property characteristics provide useful price information, but substantial prediction errors and omitted factors such as location mean the model should not replace professional property valuation.
+Buying a house is the largest financial decision most households make, so knowing which features drive a house's price helps buyers avoid overpaying, helps sellers set realistic asking prices, and helps local governments assess property values fairly for tax purposes. This project investigates how living area, house age, and overall quality are associated with residential sale prices in Ames, Iowa, and how well these three characteristics can predict sale prices. We used the Ames Housing dataset (De Cock, 2011), which contains 2,930 residential property sales from 2006 to 2010. We split the data into a training set and a test set, explored the training data, and fitted a multiple linear regression model, which we compared with a baseline model that always predicts the average sale price.
+
+Our findings suggest that larger living areas and higher overall quality ratings are associated with higher sale prices, while older houses tend to have lower prices. Overall quality showed the strongest relationship with sale price, followed by living area and then house age. When the other features were held fixed, each additional quality point was associated with about US$26,400 more in predicted price, each additional square foot of living area with about US$62 more, and each additional year of age with about US$485 less. On the test set, the regression model explained approximately 76% of the variation in sale prices, with an RMSE of approximately US$38,600. This is about half the error of the baseline model, which had an RMSE of approximately US$78,900.
+
+These findings highlight the importance of property characteristics in understanding housing prices. However, a typical prediction error of almost US$40,000 is still large compared with a typical sale price of about US$160,000, so the model is not precise enough to value individual houses. It also does not account for other potentially important factors, such as neighborhood and location, and it assumes that each feature has a straight-line relationship with price. For these reasons, the model should not be used as a substitute for professional property valuation.
 
 ## Report
-
+ 
 The analysis report is available in HTML format and is hosted on GitHub Pages:
-
+ 
 [View the rendered analysis report](https://ubc-mds-2026-27.github.io/DSCI-522-Group-11-Housing-Price-Analysis/)
 
 ## Usage
-
-The analysis runs in a Docker container using the image version pinned in
-[docker-compose.yml](docker-compose.yml). You do not need to install Python,
-R, Quarto, GNU Make or the Python packages on your own computer.
-
-Each `docker compose run --rm ...` command starts a temporary container,
-runs the requested command, and removes the container when that command
-finishes. Files in the mounted project folder and the cached Docker image
-remain on your computer.
-
-### 1. Set up a fresh clone
-
-Install [Git](https://git-scm.com/downloads) and
-[Docker Desktop](https://www.docker.com/products/docker-desktop/). Start Docker
-Desktop and make sure it is using Linux containers. Clone the repository and
-run all subsequent commands from its root directory.
-
+ 
+The analysis runs in a Docker container so that everyone uses the same software and package versions.
+ 
+### Setup
+ 
+Install [Git](https://git-scm.com/downloads) and [Docker Desktop](https://www.docker.com/products/docker-desktop/), then start Docker Desktop. On Windows, run the commands below in Git Bash. Clone this repository and enter its folder. Run all later commands from the root of the repository.
+ 
 ```bash
 git clone https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis.git
 cd DSCI-522-Group-11-Housing-Price-Analysis
 ```
 
-On Windows, use Git Bash for the SSH-key setup below. The single-line Docker
-commands also work in PowerShell. On macOS, use Terminal.
-
-The Compose configuration mounts your Git settings and SSH public key into
-the container. Check your Git identity with `git config --global user.name`
-and `git config --global user.email`. If either is missing, configure it
-using your own name and email:
-
+The container also reads your Git settings. If `git config --global user.email` prints nothing, set your name and email before continuing.
+ 
 ```bash
 git config --global user.name "Your Name"
 git config --global user.email "you@example.com"
 ```
-
-If `~/.ssh/id_ed25519.pub` does not already exist, create the SSH key below.
-Keep an existing key rather than generating another one.
-
+### 1. Make an SSH key
+ 
+If `~/.ssh/id_ed25519.pub` does not exist, create a key and press Enter at each question. Do not overwrite an existing key.
+ 
 ```bash
-mkdir -p ~/.ssh
-ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519
+ssh-keygen -t ed25519
 ```
+ 
+The container uses this key for SSH login. Without it, Docker creates a folder named `~/.ssh/id_ed25519.pub`, and SSH login fails until you delete that folder and create the key.
 
-The public-key file must exist before starting the container because
-[docker-compose.yml](docker-compose.yml) mounts it for SSH access.
+### 2. Download the image
 
-### 2. Download the project environment
-
-Pull the image specified by the Compose configuration:
+Make sure Docker Desktop is running, then download the project's image. The exact image version is set in [docker-compose.yml](docker-compose.yml), so everyone uses the same software.
 
 ```bash
 docker compose pull
 ```
 
-Docker caches downloaded image layers and reuses them on subsequent runs.
-Starting another temporary container does not require downloading the same
-image again. A different image version may require additional layers.
-If you are updating an existing clone, pull the latest repository changes
-before pulling the image.
+If you already cloned the repository earlier, run `git pull` before `docker compose pull`, so that you get the newest image version.
 
-### 3. Run the complete analysis
+### 3. Run the analysis
 
-Run the whole pipeline, including report rendering and the local publication
-copy, with one command:
+Run the complete analysis from the repository root with GNU Make:
 
 ```bash
 docker compose run --rm analysis-env make all
 ```
 
-The [Makefile](Makefile) downloads the raw data, validates and splits it,
-generates exploratory results, fits and evaluates the models, renders the
-Quarto report, and copies the report into `docs/index.html`. Each file
-target records its inputs, so Make reruns a step when its required files are
-missing or its dependencies are newer.
+The [Makefile](Makefile) runs the download, validation, cleaning, exploratory
+analysis and modelling steps, renders the Quarto report, and copies it to
+`docs/index.html`. It reruns a step when its output files are missing or its
+dependencies are newer. If the data download fails, the download script can
+keep the raw-data copy already saved in the repository.
 
-The project directory is mounted at `/workspace` in the container. Outputs
-therefore remain on your computer after the temporary container is removed:
+Each command starts a temporary container and removes it when the command
+finishes because of the `--rm` option. The project folder is shared with the
+container, so the generated files remain on your computer.
 
-| Output | Contents |
-| --- | --- |
-| `data/raw/AmesHousing.txt` | Unmodified Ames Housing data |
-| `data/processed/` | Cleaned data and the training/test splits |
-| `results/tables/` | Exploratory summaries, model comparisons, test metrics and coefficients |
-| `results/figures/` | Exploratory and prediction figures |
-| `analysis/ames_analysis.html` | Rendered analysis report |
-| `docs/index.html` | Copy of the report served by GitHub Pages |
-
-Open `analysis/ames_analysis.html` in your browser to read the local report.
-The published version is linked in the [Report](#report) section.
-
-Running `make all` updates the local files only. To update the public report,
-commit and push the generated `docs/` changes through the team's pull-request
-workflow. The GitHub Pages deployment then serves the version on the
-configured publishing branch.
+Open `analysis/ames_analysis.html` in your browser to read the new report.
+The `make all` command also updates the local GitHub Pages copy at
+`docs/index.html`. The public report updates after those `docs/` changes are
+committed and merged through the team's contribution workflow.
 
 ### 4. Rebuild from scratch
 
-Remove the pipeline's generated data, results and local rendered HTML:
+Remove the files generated by the pipeline, then run it again:
 
 ```bash
 docker compose run --rm analysis-env make clean
-```
-
-Then regenerate everything:
-
-```bash
 docker compose run --rm analysis-env make all
 ```
 
-The `clean` target keeps `docs/`, which is replaced when the report is
-rebuilt. It does not remove the Docker image. A clean rebuild needs internet
-access to download the raw data again.
-
-If the data source is temporarily unavailable, the download script can keep
-the raw-data copy already saved in the repository. That fallback is no longer
-available after `make clean` removes the raw data.
-
-To refresh just the publication copy after rendering the report, use:
-
-```bash
-docker compose run --rm analysis-env make publish
-```
+The `clean` target removes downloaded raw data, processed data, results and
+the local rendered report. It keeps `docs/` and the Docker image. Rebuilding
+after cleaning requires internet access to download the raw data again.
 
 ### 5. Run the tests
 
-Run all unit tests inside the same project environment:
+Run the unit tests inside the container from the repository root:
 
 ```bash
 docker compose run --rm analysis-env uv run --locked python -m pytest
 ```
 
-The tests exercise the helper functions in `src/` using normal inputs,
-edge cases and invalid inputs. A successful run ends with all tests passing
-and no failures or collection errors. The `--locked` option checks that
-the dependency lockfile matches the project configuration.
-
-The Makefile also provides the equivalent test target:
-
-```bash
-docker compose run --rm analysis-env make test
-```
-
-## Project organization
-
-| Path | Purpose |
-| --- | --- |
-| `scripts/` | Command-line steps for download, cleaning, exploratory analysis and modelling |
-| `src/` | Reusable functions imported by the analysis scripts |
-| `tests/` | Unit tests for the reusable functions |
-| `analysis/` | Quarto source, bibliography, citation style and rendered report |
-| `data/` | Raw and processed data |
-| `results/` | Tables and figures produced by the scripts |
-| `docs/` | Report files published on GitHub Pages |
-| `Makefile` | Pipeline targets and their file dependencies |
-| `CHANGELOG.md` | Changes made in response to earlier feedback |
+The tests check the reusable functions in `src/`. A successful run reports
+that all tests passed, without failures or collection errors.
 
 ## Dependencies
 
-The Docker image is built from the [Dockerfile](Dockerfile) and published
-to Docker Hub by a GitHub Actions workflow. It contains Python 3.14, uv,
-Quarto and GNU Make. Python dependencies include pandas and NumPy for data
-handling, pandera for validation, click for command-line arguments,
-scikit-learn for modelling, Altair and vl-convert-python for figures, and
-Jupyter for executing the Quarto document. The development dependencies
-include pytest for testing.
+The analysis runs in a Docker image that is built from the [Dockerfile](Dockerfile) and published to Docker Hub by a GitHub Actions workflow. The image contains Python 3.14, uv for managing the Python environment, and Quarto for rendering the report. The Python packages are pandas and NumPy for data handling, pandera for data validation, click for the scripts' command line arguments, scikit-learn for modelling, Altair and vl-convert-python for making and saving figures, and Jupyter for running the code in the report. Every package is pinned to an exact version in [pyproject.toml](pyproject.toml), and the full set of resolved versions is recorded in [uv.lock](uv.lock).
 
-Direct Python dependencies are pinned in [pyproject.toml](pyproject.toml);
-the complete resolved environment is recorded in [uv.lock](uv.lock).
-The container uses `/opt/venv` for this environment. The Makefile invokes
-Python and Quarto through `uv run` so that both use the project environment.
+The image also includes GNU Make for running the pipeline, and the development dependencies include pytest for the tests.
 
 ## Licenses
 
@@ -206,8 +130,6 @@ Examples of prompts used include:
 - "What are some interesting questions we could explore using housing price data?"
 - "What assumptions should we consider when using linear regression?"
 - "Review the regression analysis approach and suggest possible improvements."
-
-Generative AI also supported helper-function implementation, unit-test drafting, and updates to the workflow documentation. Team members reviewed the suggested changes and ran the tests in Docker.
 
 AI-generated suggestions were reviewed and evaluated by team members. Final decisions regarding the analysis, interpretation, and documentation were made by the team.
 
