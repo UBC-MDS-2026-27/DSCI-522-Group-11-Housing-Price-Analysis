@@ -22,3 +22,21 @@
 - Corrected the report target's dependency continuation in the Makefile.
   The bibliography, citation style, QMD and result files are prerequisites
   rather than a shell command that attempts to execute the bibliography.
+
+### README and reproducibility instructions
+
+- **Peer review by @maryamh0sseini:** the README had two Summary sections,
+  including a heading attached to the previous sentence. Kept one complete
+  concise summary and removed the duplicated text and malformed heading.
+  ([Feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7503094016);
+  [updated summary](README.md#summary))
+- **Milestone 4, README task ([#89](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/issues/89)):**
+  replaced the script-by-script commands with container commands for
+  `make all`, `make clean`, `make publish` and tests. Kept Git/SSH setup
+  and image-pull instructions, explained container removal, generated outputs and publication,
+  and updated the dependency and project-organization descriptions.
+  ([Usage instructions](README.md#usage))
+- Moved the IQR helper import below the project-path setup in
+  [clean_split_data.py](scripts/clean_split_data.py), so the cleaning step
+  can start when invoked directly by Make. The cleaning and validation
+  rules are unchanged.
