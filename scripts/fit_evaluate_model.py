@@ -22,6 +22,7 @@ Example (from the project root):
         --seed 552
 """
 
+import sys
 from pathlib import Path
 
 import altair as alt
@@ -32,9 +33,12 @@ from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 from sklearn.model_selection import KFold, cross_validate
 from sklearn.pipeline import Pipeline
+
+# Allow direct execution from any working directory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.compute_regression_metrics import compute_regression_metrics  # noqa: E402
 
 
 @click.command()
@@ -150,25 +154,22 @@ def main(training_data, test_data, results_to, seed):
     dummy_test_predictions = dummy_final.predict(X_test)
 
     # Table 3: performance on the held-out test set
-    test_metrics = pd.DataFrame(
+    test_metrics = pd.DataFrame.from_dict(
         {
-            "Test RMSE (US$)": [
-                root_mean_squared_error(y_test, dummy_test_predictions),
-                root_mean_squared_error(y_test, linear_test_predictions),
-            ],
-            "Test MAE (US$)": [
-                mean_absolute_error(y_test, dummy_test_predictions),
-                mean_absolute_error(y_test, linear_test_predictions),
-            ],
-            "Test R²": [
-                r2_score(y_test, dummy_test_predictions),
-                r2_score(y_test, linear_test_predictions),
-            ],
+            "Baseline (always predict the mean price)": compute_regression_metrics(
+                y_test, dummy_test_predictions
+            ),
+            "Multiple linear regression": compute_regression_metrics(
+                y_test, linear_test_predictions
+            ),
         },
-        index=[
-            "Baseline (always predict the mean price)",
-            "Multiple linear regression",
-        ],
+        orient="index",
+    ).rename(
+        columns={
+            "rmse": "Test RMSE (US$)",
+            "mae": "Test MAE (US$)",
+            "r2": "Test R²",
+        }
     )
 
     test_metrics = test_metrics.round(

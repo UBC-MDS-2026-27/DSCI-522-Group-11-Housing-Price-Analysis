@@ -34,7 +34,7 @@ results/tables/eda_summary_stats.csv results/figures/eda_price_vs_features.png: 
 #  - results/tables/coefficients.csv
 #  - results/figures/test_predicted_vs_actual.png
 results/tables/cv_model_comparison.csv results/tables/test_metrics.csv results/tables/coefficients.csv results/figures/test_predicted_vs_actual.png: \
-data/processed/ames_train.csv data/processed/ames_test.csv scripts/fit_evaluate_model.py
+data/processed/ames_train.csv data/processed/ames_test.csv scripts/fit_evaluate_model.py src/compute_regression_metrics.py
 	uv run python scripts/fit_evaluate_model.py \
 			--training-data data/processed/ames_train.csv \
 			--test-data data/processed/ames_test.csv \
@@ -42,10 +42,9 @@ data/processed/ames_train.csv data/processed/ames_test.csv scripts/fit_evaluate_
 			--seed 552
 
 # render the HTML report.
-analysis/ames_analysis.html:
-	analysis/references.bib \
+analysis/ames_analysis.html: analysis/references.bib \
     analysis/apa.csl \
-	analysis/ames_analysis.qmd \
+    analysis/ames_analysis.qmd \
     results/tables/eda_summary_stats.csv \
     results/figures/eda_price_vs_features.png \
     results/tables/cv_model_comparison.csv \
@@ -73,4 +72,3 @@ clean :
 	rm -rf data/raw data/processed
 	rm -rf results
 	rm -f analysis/ames_analysis.html
-
