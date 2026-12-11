@@ -22,3 +22,4 @@
 - Corrected the report target's dependency continuation in the Makefile.
   The bibliography, citation style, QMD and result files are prerequisites
   rather than a shell command that attempts to execute the bibliography.
+- Using @Xilillusion's feedback about the having the .csv and the .txt files (https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7497431661), remove the .csv in pull request #91 [Created the makefile- #91]
