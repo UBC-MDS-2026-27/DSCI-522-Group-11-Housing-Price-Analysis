@@ -78,7 +78,6 @@
   ([Feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7498645062);
   [commit cc04c90](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/commit/cc04c90))
 
-
 ### Data validation code structure
 
 - **Peer review by @Xilillusion:** the schemas in `clean_split_data.py` were
@@ -92,3 +91,16 @@
 - Restored the `clean_housing_data` import in
   [clean_split_data.py](scripts/clean_split_data.py), which was lost in a
   merge and made the cleaning step fail.
+
+### Figure axes
+
+- **Peer review by @maryamh0sseini:** the figure axes extended into negative
+  prices, although sale prices cannot be negative. Figure 1
+  ([eda.py](scripts/eda.py)) now starts the sale-price axis at $0 and cuts
+  the trend lines off at $0. Figure 2
+  ([fit_evaluate_model.py](scripts/fit_evaluate_model.py)) now uses separate
+  axis ranges: the actual-price axis starts at $0, and the predicted-price
+  axis extends below a grey $0 line only to show the two negative
+  predictions. The y = x reference line is kept, and the
+  [report](analysis/ames_analysis.qmd) caption for Figure 2 explains the axes.
+  ([Feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7503094016))
