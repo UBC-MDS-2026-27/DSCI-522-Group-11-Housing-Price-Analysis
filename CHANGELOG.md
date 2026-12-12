@@ -104,3 +104,15 @@
   predictions. The y = x reference line is kept, and the
   [report](analysis/ames_analysis.qmd) caption for Figure 2 explains the axes.
   ([Feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7503094016))
+
+
+### Script documentation
+
+- **Peer review by @eyong0:** individual functions within the scripts were
+  missing docstrings that document their functionality. Started on this by
+  adding a full docstring to `main()` in
+  [download_data.py](scripts/download_data.py), describing what it does,
+  its parameters, what it returns and the error it raises when the download
+  fails with no saved copy. The command line help text is unchanged. The
+  functions in the other scripts still have one-line docstrings.
+  ([Feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7498645062))
