@@ -63,21 +63,6 @@
   can start when invoked directly by Make. The cleaning and validation
   rules are unchanged.
 
-### Repository and report clean-up
-
-- **Peer review by @Xilillusion and @eyong0:** `AmesHousing.csv` and
-  `AmesHousing.txt` held the same data, and the scripts only use the `.txt`
-  file. Removed the duplicate `data/raw/AmesHousing.csv`.
-  ([Xilillusion's feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7497431661);
-  [eyong0's feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7498645062);
-  [commit 2e906fe](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/commit/2e906fe), merged in
-  [PR #91](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/pull/91))
-- **Peer review by @eyong0:** the report's "Data acquisition" section said
-  the code below it downloads the data, but no such code was there (the
-  download had moved to `scripts/download_data.py`). Removed the section.
-  ([Feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7498645062);
-  [commit cc04c90](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/commit/cc04c90))
-
 ### Data validation code structure
 
 - **Peer review by @Xilillusion:** the schemas in `clean_split_data.py` were
