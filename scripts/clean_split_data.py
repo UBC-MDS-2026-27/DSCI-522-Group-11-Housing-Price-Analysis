@@ -32,6 +32,7 @@ from sklearn.model_selection import train_test_split
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.check_file_format import check_file_format  # noqa: E402
 from src.iqr_outlier_share_ok import iqr_outlier_share_ok  # noqa: E402
+from src.clean_housing_data import clean_housing_data  # noqa: E402
 
 # raw columns the analysis uses
 USED_RAW = ["Gr Liv Area", "Overall Qual", "SalePrice", "Year Built"]
@@ -40,96 +41,129 @@ MAX_MISSING_SHARE = 0.05  # expected threshold: <= 5% missing per used column
 
 # ---------------------------------------------------------------- raw data
 # Stage 1 (structure): names, empty rows, missingness, duplicates -> must pass
-raw_structure_schema = pa.DataFrameSchema(
-    columns={c: pa.Column(required=True) for c in USED_RAW},  # 2. column names
-    checks=[
-        # 3. no empty observations: no row where every value is missing
-        pa.Check(lambda df: ~df.isna().all(axis=1), error="empty rows found"),
-        # 4. missingness within the expected threshold, for every used column
-        pa.Check(
-            lambda df: df[USED_RAW].isna().mean().max() <= MAX_MISSING_SHARE,
-            error=f"a used column has more than {MAX_MISSING_SHARE:.0%} missing",
-        ),
-        # 6. no duplicate observations (whole raw rows; PID is unique per house)
-        pa.Check(lambda df: ~df.duplicated(), error="duplicate rows found"),
-    ],
-    strict=False,  # the raw file has 82 columns; we only require the ones we use
-)
+def build_raw_structure_schema():
+    """Build the schema for the structure of the raw data (checklist items 2, 3, 4, 6).
+
+    These checks must pass: a failure stops the script.
+
+    Returns
+    -------
+    pandera.DataFrameSchema
+        Checks required column names, empty rows, missingness and duplicates.
+    """
+    return pa.DataFrameSchema(
+        columns={c: pa.Column(required=True) for c in USED_RAW},  # 2. column names
+        checks=[
+            # 3. no empty observations: no row where every value is missing
+            pa.Check(lambda df: ~df.isna().all(axis=1), error="empty rows found"),
+            # 4. missingness within the expected threshold, for every used column
+            pa.Check(
+                lambda df: df[USED_RAW].isna().mean().max() <= MAX_MISSING_SHARE,
+                error=f"a used column has more than {MAX_MISSING_SHARE:.0%} missing",
+            ),
+            # 6. no duplicate observations (whole raw rows; PID is unique per house)
+            pa.Check(lambda df: ~df.duplicated(), error="duplicate rows found"),
+        ],
+        strict=False,  # the raw file has 82 columns; we only require the ones we use
+    )
+
 
 # Stage 2 (content): types, ranges, categories, target -> errors, plus warnings
-raw_content_schema = pa.DataFrameSchema(
-    columns={
-        # 5. data types, 7. value ranges (hard limits = impossible values)
-        "Gr Liv Area": pa.Column(
-            "int64",
-            [
-                pa.Check.in_range(300, 10_000, error="living area impossible"),
-                # 7. soft check: warn only (real but unusual large houses exist)
-                pa.Check(iqr_outlier_share_ok, raise_warning=True,
-                         error="many living-area outliers"),
-            ],
-        ),
-        "Overall Qual": pa.Column(
-            "int64",
-            [
-                # 8. category levels: ratings 1-10 and more than a single value
-                pa.Check.isin(range(1, 11), error="quality outside 1-10"),
-                pa.Check(lambda s: s.nunique() > 1, error="quality has one level"),
-            ],
-        ),
-        "SalePrice": pa.Column(
-            "int64",
-            [
-                pa.Check.in_range(1, 1_000_000, error="sale price impossible"),
-                pa.Check(iqr_outlier_share_ok, raise_warning=True,
-                         error="many sale-price outliers"),
-                # 9. target distribution: right-skewed and in a plausible range
-                pa.Check(lambda s: 0 < s.skew() < 3, error="price skew unexpected"),
-                pa.Check(lambda s: 50_000 < s.median() < 400_000,
-                         error="median price unexpected"),
-            ],
-        ),
-        "Year Built": pa.Column(
-            "int64", pa.Check.in_range(1800, 2010, error="year built impossible")
-        ),
-    },
-    checks=[
-        # a house cannot be sold before it was built (Yr Sold is in the raw file)
-        pa.Check(lambda df: df["Yr Sold"] >= df["Year Built"],
-                 raise_warning=True,  # real quirk: pre-construction sales, so warn only
-                 error="house sold before it was built (pre-construction sale?)"),
-    ],
-    strict=False,
-)
+def build_raw_content_schema():
+    """Build the schema for the content of the raw data (checklist items 5, 7, 8, 9).
+
+    Impossible values stop the script; outliers and pre-construction sales
+    only raise a warning.
+
+    Returns
+    -------
+    pandera.DataFrameSchema
+        Checks data types, value ranges, category levels and the target.
+    """
+    return pa.DataFrameSchema(
+        columns={
+            # 5. data types, 7. value ranges (hard limits = impossible values)
+            "Gr Liv Area": pa.Column(
+                "int64",
+                [
+                    pa.Check.in_range(300, 10_000, error="living area impossible"),
+                    # 7. soft check: warn only (real but unusual large houses exist)
+                    pa.Check(iqr_outlier_share_ok, raise_warning=True,
+                             error="many living-area outliers"),
+                ],
+            ),
+            "Overall Qual": pa.Column(
+                "int64",
+                [
+                    # 8. category levels: ratings 1-10 and more than a single value
+                    pa.Check.isin(range(1, 11), error="quality outside 1-10"),
+                    pa.Check(lambda s: s.nunique() > 1, error="quality has one level"),
+                ],
+            ),
+            "SalePrice": pa.Column(
+                "int64",
+                [
+                    pa.Check.in_range(1, 1_000_000, error="sale price impossible"),
+                    pa.Check(iqr_outlier_share_ok, raise_warning=True,
+                             error="many sale-price outliers"),
+                    # 9. target distribution: right-skewed and in a plausible range
+                    pa.Check(lambda s: 0 < s.skew() < 3, error="price skew unexpected"),
+                    pa.Check(lambda s: 50_000 < s.median() < 400_000,
+                             error="median price unexpected"),
+                ],
+            ),
+            "Year Built": pa.Column(
+                "int64", pa.Check.in_range(1800, 2010, error="year built impossible")
+            ),
+        },
+        checks=[
+            # a house cannot be sold before it was built (Yr Sold is in the raw file)
+            pa.Check(lambda df: df["Yr Sold"] >= df["Year Built"],
+                     raise_warning=True,  # real quirk: pre-construction sales, so warn only
+                     error="house sold before it was built (pre-construction sale?)"),
+        ],
+        strict=False,
+    )
 
 
 # ----------------------------------------------------------- training data
 # 10-11 correlation checks: TRAINING data only, after the split
-train_schema = pa.DataFrameSchema(
-    columns={
-        "living_area": pa.Column("int64"),
-        "overall_quality": pa.Column("int64"),
-        "sale_price": pa.Column("int64"),
-        "house_age": pa.Column("int64"),
-    },
-    checks=[
-        # 10. feature-target: expected sign and strength, not suspiciously ~1
-        pa.Check(lambda df: 0.4 < df["living_area"].corr(df["sale_price"]) < 0.95,
-                 error="living_area vs price correlation anomalous"),
-        pa.Check(lambda df: 0.4 < df["overall_quality"].corr(df["sale_price"]) < 0.95,
-                 error="overall_quality vs price correlation anomalous"),
-        pa.Check(lambda df: -0.95 < df["house_age"].corr(df["sale_price"]) < -0.2,
-                 error="house_age vs price correlation anomalous"),
-        # 11. feature-feature: no near-duplicate (collinear) features
-        pa.Check(
-            lambda df: (
-                df[["living_area", "overall_quality", "house_age"]]
-                .corr().abs().where(lambda c: c < 1).max().max() < 0.8
+def build_train_schema():
+    """Build the schema for the training data (checklist items 10, 11).
+
+    Used on the training data only, after the split, so the test set never
+    influences a decision.
+
+    Returns
+    -------
+    pandera.DataFrameSchema
+        Checks feature-target and feature-feature correlations.
+    """
+    return pa.DataFrameSchema(
+        columns={
+            "living_area": pa.Column("int64"),
+            "overall_quality": pa.Column("int64"),
+            "sale_price": pa.Column("int64"),
+            "house_age": pa.Column("int64"),
+        },
+        checks=[
+            # 10. feature-target: expected sign and strength, not suspiciously ~1
+            pa.Check(lambda df: 0.4 < df["living_area"].corr(df["sale_price"]) < 0.95,
+                     error="living_area vs price correlation anomalous"),
+            pa.Check(lambda df: 0.4 < df["overall_quality"].corr(df["sale_price"]) < 0.95,
+                     error="overall_quality vs price correlation anomalous"),
+            pa.Check(lambda df: -0.95 < df["house_age"].corr(df["sale_price"]) < -0.2,
+                     error="house_age vs price correlation anomalous"),
+            # 11. feature-feature: no near-duplicate (collinear) features
+            pa.Check(
+                lambda df: (
+                    df[["living_area", "overall_quality", "house_age"]]
+                    .corr().abs().where(lambda c: c < 1).max().max() < 0.8
+                ),
+                error="features are highly correlated with each other",
             ),
-            error="features are highly correlated with each other",
-        ),
-    ],
-)
+        ],
+    )
 
 
 def run_validation(schema, df, label):
@@ -163,10 +197,10 @@ def main(raw_data, write_to, reference_year, test_size, seed):
     raw = pd.read_csv(raw_data, sep=separator)
     click.echo(f"Raw data: {raw.shape[0]} rows, {raw.shape[1]} columns")
 
-    run_validation(raw_structure_schema, raw, "Raw data (structure)")  # 2,3,4,6
+    run_validation(build_raw_structure_schema(), raw, "Raw data (structure)")  # 2,3,4,6
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        run_validation(raw_content_schema, raw, "Raw data (content)")  # 5,7,8,9
+        run_validation(build_raw_content_schema(), raw, "Raw data (content)")  # 5,7,8,9
     for w in caught:  # warn-and-continue checks
         click.echo(f"WARNING: {str(w.message).split('failure cases')[0].strip()}", err=True)
 
@@ -175,7 +209,7 @@ def main(raw_data, write_to, reference_year, test_size, seed):
     # split BEFORE any relationship checks or eda
     train_df, test_df = train_test_split(cleaned, test_size=test_size, random_state=seed)
 
-    run_validation(train_schema, train_df, "Training data (correlations)")  # 10, 11
+    run_validation(build_train_schema(), train_df, "Training data (correlations)")  # 10, 11
 
     write_to = Path(write_to)
     write_to.mkdir(parents=True, exist_ok=True)

@@ -181,10 +181,14 @@ def main(training_data, test_data, results_to, seed):
     pred_df = pd.DataFrame(
         {"actual": y_test.to_numpy(), "predicted": linear_test_predictions}
     )
-    axis_min = float(min(pred_df.min()))
+    # Separate axis ranges: actual prices cannot be negative, so the actual
+    # axis starts at $0; the predicted axis goes below $0 only as far as
+    # needed to show the negative predictions.
     axis_max = float(max(pred_df.max()))
-    shared_scale = alt.Scale(domain=[axis_min, axis_max])
-
+    actual_scale = alt.Scale(domain=[0, axis_max])
+    predicted_scale = alt.Scale(
+        domain=[min(0.0, float(pred_df["predicted"].min())), axis_max]
+    )
     points = (
         alt.Chart(pred_df)
         .mark_circle(opacity=0.35, size=40, color="steelblue")
@@ -192,23 +196,29 @@ def main(training_data, test_data, results_to, seed):
             x=alt.X(
                 "actual:Q",
                 title="Actual sale price (US$)",
-                scale=shared_scale,
+                scale=actual_scale,
                 axis=alt.Axis(format="$,.0f"),
             ),
             y=alt.Y(
                 "predicted:Q",
                 title="Predicted sale price (US$)",
-                scale=shared_scale,
+                scale=predicted_scale,
                 axis=alt.Axis(format="$,.0f"),
             ),
         )
     )
     identity = (
-        alt.Chart(pd.DataFrame({"x": [axis_min, axis_max], "y": [axis_min, axis_max]}))
+        alt.Chart(pd.DataFrame({"x": [0, axis_max], "y": [0, axis_max]}))
         .mark_line(color="red", strokeDash=[6, 4], size=2)
         .encode(x="x:Q", y="y:Q")
     )
-    (points + identity).properties(width=450, height=450).save(
+    # grey line at $0 so the negative predictions stand out
+    zero_line = (
+        alt.Chart(pd.DataFrame({"y": [0]}))
+        .mark_rule(color="grey", size=1)
+        .encode(y="y:Q")
+    )
+    (points + identity + zero_line).properties(width=450, height=450).save(
         figures_dir / "test_predicted_vs_actual.png", scale_factor=2
     )
 

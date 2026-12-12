@@ -58,22 +58,30 @@ def summary_table(train_df):
 def scatter_with_trend(train_df, column, x_title):
     """Scatter plot of sale price against one feature, with a linear trend line."""
     price_axis = alt.Axis(format="$,.0f")
+    # sale prices cannot be negative, so the price axis starts at $0
+    price_scale = alt.Scale(domainMin=0, nice=True)
     x_field = "jittered" if column == "overall_quality" else column
     base = alt.Chart(train_df)
     points = base.mark_circle(opacity=0.25, size=25, color="steelblue").encode(
         x=alt.X(f"{x_field}:Q", title=x_title, scale=alt.Scale(zero=False)),
-        y=alt.Y("sale_price:Q", title="Sale price (US$)", axis=price_axis),
+        y=alt.Y(
+            "sale_price:Q", title="Sale price (US$)", axis=price_axis, scale=price_scale
+        ),
     )
     trend = (
         base.transform_regression(column, "sale_price")
-        .mark_line(color="red", size=3)
-        .encode(
+        # clip: cut off the part of the trend line that falls below $0
+        .mark_line(color="red", size=3, clip=True).encode(
             x=alt.X(f"{column}:Q", title=x_title),
-            y=alt.Y("sale_price:Q", title="Sale price (US$)", axis=price_axis),
+            y=alt.Y(
+                "sale_price:Q",
+                title="Sale price (US$)",
+                axis=price_axis,
+                scale=price_scale,
+            ),
         )
     )
     return (points + trend).properties(width=260, height=260)
-
 
 @click.command()
 @click.option(

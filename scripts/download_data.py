@@ -31,7 +31,30 @@ import click
     help="File path to save the unmodified raw data to, e.g. data/raw/AmesHousing.txt.",
 )
 def main(url, write_to):
-    """Download the raw data from URL and save it, unchanged, to WRITE_TO."""
+    """Download the raw data from URL and save it, unchanged, to WRITE_TO.
+    \f
+    The file is first downloaded to a temporary ``.part`` file and only
+    replaces ``write_to`` once the download has finished. If the download
+    fails but a copy was saved earlier, that copy is kept.
+
+    Parameters
+    ----------
+    url : str
+        Web address of the raw Ames Housing data file.
+    write_to : str
+        Path of the file to save the downloaded data in. Its folder is
+        created if it does not exist.
+
+    Returns
+    -------
+    None
+        The data are written to ``write_to``.
+
+    Raises
+    ------
+    click.ClickException
+        If the download fails and there is no saved copy at ``write_to``.
+    """
     write_to = Path(write_to)
     write_to.parent.mkdir(parents=True, exist_ok=True)
     temp_path = write_to.with_name(write_to.name + ".part")
