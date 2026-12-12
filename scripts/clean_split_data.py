@@ -27,11 +27,12 @@ import click
 import pandas as pd
 import pandera.pandas as pa
 from sklearn.model_selection import train_test_split
-from src.iqr_outlier_share_ok import iqr_outlier_share_ok
 
 # let the script find the helper functions in src folder
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.check_file_format import check_file_format
+from src.iqr_outlier_share_ok import iqr_outlier_share_ok
+from src.clean_housing_data import clean_housing_data
 
 # raw columns the analysis uses
 USED_RAW = ["Gr Liv Area", "Overall Qual", "SalePrice", "Year Built"]
@@ -170,9 +171,7 @@ def main(raw_data, write_to, reference_year, test_size, seed):
     for w in caught:  # warn-and-continue checks
         click.echo(f"WARNING: {str(w.message).split('failure cases')[0].strip()}", err=True)
 
-    cleaned = raw[["Gr Liv Area", "Overall Qual", "SalePrice"]].copy()
-    cleaned.columns = ["living_area", "overall_quality", "sale_price"]
-    cleaned["house_age"] = reference_year - raw["Year Built"]
+    cleaned = clean_housing_data(raw, reference_year=reference_year)
 
     # split BEFORE any relationship checks or eda
     train_df, test_df = train_test_split(cleaned, test_size=test_size, random_state=seed)
