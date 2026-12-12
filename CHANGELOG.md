@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### TA feedback: Milestone 1
+
+- **TA feedback, Milestone 1:** "abstract missing a quick sentence to
+  motivate why this problem is important to explore or solve" (-0.25).
+  Added an opening sentence to the [report](analysis/ames_analysis.qmd)
+  Summary explaining that buying a house is most households' largest
+  financial decision, so knowing what drives price helps buyers, sellers
+  and local tax assessment. Also added an Introduction paragraph on why
+  buyers, sellers, lenders and governments need to understand house values.
+  ([commit 6de8d4b](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/commit/6de8d4bd4c14c95920b8030f8d50a4bf91130bfd))
+- **TA feedback, Milestone 1:** "Does not discuss importance or limitations
+  of findings." Expanded the [README summary](README.md#summary) to explain
+  why the findings matter (buyers, sellers, tax assessment) and their
+  limitations: a typical error of almost US$40,000 compared with a typical
+  price of about US$160,000, no location or neighborhood features, and the
+  straight-line assumption, so the model should not replace professional
+  valuation. The report's Discussion covers these in its Impact and
+  Assumptions and limitations sections.
+  ([commit 29faff6](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/commit/29faff6499a29b009cdd3c63f5c6b6a5c54c8697))
+
 ### Regression scoring and tests
 
 - In response to [@Xilillusion's feedback about the long model-script main
@@ -59,24 +79,16 @@
   [commit cc04c90](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/commit/cc04c90))
 
 
-### TA feedback: Milestone 1
+### Data validation code structure
 
-- **TA feedback, Milestone 1:** "abstract missing a quick sentence to
-  motivate why this problem is important to explore or solve" (-0.25).
-  Added an opening sentence to the [report](analysis/ames_analysis.qmd)
-  Summary explaining that buying a house is most households' largest
-  financial decision, so knowing what drives price helps buyers, sellers
-  and local tax assessment. Also added an Introduction paragraph on why
-  buyers, sellers, lenders and governments need to understand house values.
-  ([commit 6de8d4b](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/commit/6de8d4bd4c14c95920b8030f8d50a4bf91130bfd))
-- **TA feedback, Milestone 1:** "Does not discuss importance or limitations
-  of findings." Expanded the [README summary](README.md#summary) to explain
-  why the findings matter (buyers, sellers, tax assessment) and their
-  limitations: a typical error of almost US$40,000 compared with a typical
-  price of about US$160,000, no location or neighborhood features, and the
-  straight-line assumption, so the model should not replace professional
-  valuation. The report's Discussion covers these in its Impact and
-  Assumptions and limitations sections.
-  ([commit 29faff6](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/commit/29faff6499a29b009cdd3c63f5c6b6a5c54c8697))
-
-
+- **Peer review by @Xilillusion:** the schemas in `clean_split_data.py` were
+  declared at the global level between functions, which interrupted the
+  reading flow. Wrapped them in documented builder functions
+  (`build_raw_structure_schema()`, `build_raw_content_schema()`,
+  `build_train_schema()`) that `main()` calls. The checks and output data
+  are unchanged.
+  ([Feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7497431661);
+  [clean_split_data.py](scripts/clean_split_data.py))
+- Restored the `clean_housing_data` import in
+  [clean_split_data.py](scripts/clean_split_data.py), which was lost in a
+  merge and made the cleaning step fail.
