@@ -30,9 +30,8 @@ from sklearn.model_selection import train_test_split
 
 # let the script find the helper functions in src folder
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src.check_file_format import check_file_format
-from src.iqr_outlier_share_ok import iqr_outlier_share_ok
-from src.clean_housing_data import clean_housing_data
+from src.check_file_format import check_file_format  # noqa: E402
+from src.iqr_outlier_share_ok import iqr_outlier_share_ok  # noqa: E402
 
 # raw columns the analysis uses
 USED_RAW = ["Gr Liv Area", "Overall Qual", "SalePrice", "Year Built"]
