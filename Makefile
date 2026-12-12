@@ -12,7 +12,7 @@ data/raw/AmesHousing.txt : scripts/download_data.py
 # 2. cleaning and splitting the data with clean_split_data.py
 # It writes: ames_cleaned.csv, ames_train.csv, ames_test.csv
 data/processed/ames_train.csv data/processed/ames_test.csv data/processed/ames_cleaned.csv: data/raw/AmesHousing.txt scripts/clean_split_data.py \
-src/check_file_format.py src/iqr_outlier_share_ok.py
+src/check_file_format.py src/iqr_outlier_share_ok.py src/clean_housing_data.py
 	uv run python scripts/clean_split_data.py \
         --raw-data data/raw/AmesHousing.txt \
         --write-to data/processed \
