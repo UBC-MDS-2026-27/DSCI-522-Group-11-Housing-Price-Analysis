@@ -101,3 +101,20 @@
   fails with no saved copy. The command line help text is unchanged. The
   functions in the other scripts still have one-line docstrings.
   ([Feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7498645062))
+
+### Raw-data duplication and report wording
+
+- **Peer review by @Xilillusion and @eyong0:** the raw-data directory
+  contained both TXT and CSV copies of the same dataset. Removed
+  `data/raw/AmesHousing.csv`; the pipeline downloads and reads the original
+  tab-separated `data/raw/AmesHousing.txt`.
+  ([Feedback from @Xilillusion](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7497431661);
+  [feedback from @eyong0](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7498645062);
+  [removal in commit 2e906fe](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/commit/2e906fe2885c64976e82e38326661e9f88f4edec))
+- **Peer review by @eyong0:** the report's Data acquisition section said
+  "The code below downloads the data", although that code was no longer
+  shown in the report. Removed the outdated section; the Methods overview
+  describes the script-based workflow, and the README provides the commands
+  to run it.
+  ([Feedback](https://github.com/UBC-MDS-2026-27/data-analysis-review-2026/issues/6#issuecomment-7498645062);
+  [removal in commit cc04c90](https://github.com/UBC-MDS-2026-27/DSCI-522-Group-11-Housing-Price-Analysis/commit/cc04c904467db2bbc75c5fd422c5360a69cc73f1))
